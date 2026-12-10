@@ -190,7 +190,6 @@ const ProfileDetails = () => {
         message: t("ERR_PROFILE_NOT_AADHAAR_VERIFIED"),
         id: Date.now(),
       });
-      setShowVerifyModal(true);
       return;
     }
 
@@ -344,7 +343,7 @@ const ProfileDetails = () => {
           error={toast.error}
           label={toast.message}
           onClose={() => setToast(null)}
-          duration={5000}
+          duration={3500}
         />
       </div>
     )}
