@@ -150,7 +150,7 @@ const AadhaarVerificationModal = ({
    */
   const handleSendOtp = async () => {
     if (cleanAadhaar.length !== 12) {
-      const err = t("CORE_COMMON_PROFILE_AADHAR_NUMBER_INVALID", "Please enter a valid 12-digit Aadhaar number");
+      const err = t("CORE_COMMON_PROFILE_AADHAR_NUMBER_INVALID");
       setError(err);
       return;
     }
@@ -181,7 +181,7 @@ const AadhaarVerificationModal = ({
         err?.response?.data?.Errors?.[0]?.message ||
         err?.response?.data?.status ||
         err?.message ||
-        t("AADHAAR_OTP_SEND_FAILED", "Failed to send Aadhaar OTP. Please try again.");
+        t("AADHAAR_OTP_SEND_FAILED");
       showError(errorMsg);
     } finally {
       setLoading(false);
@@ -216,7 +216,7 @@ const AadhaarVerificationModal = ({
    */
   const handleVerifyOtp = async () => {
     if (otp.length !== OTP_LENGTH) {
-      const err = t("CS_INVALID_OTP", "Please enter a valid 6-digit OTP");
+      const err = t("CS_INVALID_OTP");
       setError(err);
       return;
     }
@@ -299,7 +299,7 @@ const AadhaarVerificationModal = ({
         const loggedInUuid = userInfo?.uuid;
         const memberUuid = verifiedMember?.userUuid;
         if (memberUuid && (memberUuid === loggedInUuid || getFamilyMembers().some((m) => m.userUuid === memberUuid))) {
-          const duplicateMsg = t("ERR_AADHAAR_ALREADY_ADDED", "This Aadhaar number is already added to the family.");
+          const duplicateMsg = t("ERR_AADHAAR_ALREADY_ADDED");
           showError(duplicateMsg);
           setOtp("");
           setVerifying(false);
@@ -343,7 +343,7 @@ const AadhaarVerificationModal = ({
         err?.response?.data?.Errors?.[0]?.message ||
         err?.response?.data?.message ||
         err?.message ||
-        t("PROFILE_VERIFICATION_FAILED", "Verification failed. Please check the OTP and try again.");
+        t("PROFILE_VERIFICATION_FAILED");
       showError(errorMsg);
       setOtp("");
       setVerifying(false);
@@ -357,13 +357,13 @@ const AadhaarVerificationModal = ({
   const modalHeading =
     title ||
     (mode === "family"
-      ? t("ADD_FAMILY_MEMBER_HEADER", "Add Family Member")
-      : t("PROFILE_AADHAAR_VERIFICATION", "Aadhaar Verification"));
+      ? t("ADD_FAMILY_MEMBER_HEADER")
+      : t("PROFILE_AADHAAR_VERIFICATION"));
 
   const modalSubtext =
     subtext ||
     (mode === "family"
-      ? t("ADD_FAMILY_MEMBER_SUBTEXT", "Enter the Aadhaar number of the family member to verify and add.")
+      ? t("ADD_FAMILY_MEMBER_SUBTEXT")
       : null);
 
   const formBody = (
@@ -372,7 +372,7 @@ const AadhaarVerificationModal = ({
 
       {/* Aadhaar Input */}
       <CardLabel style={{ fontWeight: 600, fontSize: "15px", marginBottom: "8px" }}>
-        {t("CORE_COMMON_ENTER_AADHAAR", "Aadhaar Number")}
+        {t("CORE_COMMON_ENTER_AADHAAR")}
         <span className="check-page-link-button"> *</span>
       </CardLabel>
 
@@ -393,7 +393,7 @@ const AadhaarVerificationModal = ({
         <div className="aadhaar-verification-consent-box">
           <span className="aadhaar-verification-consent-icon">💡</span>
           <span className="aadhaar-verification-consent-text">
-            {t("AADHAAR_OTP_INFO_CALLOUT", "An OTP will be sent to the mobile number registered with this Aadhaar number.")}
+            {t("AADHAAR_OTP_INFO_CALLOUT")}
           </span>
         </div>
       )}
@@ -401,7 +401,7 @@ const AadhaarVerificationModal = ({
       {/* Send OTP Action */}
       {!isOtpSent && (
         <SubmitBar
-          label={loading ? t("COMMON_SENDING", "Sending OTP...") : t("CS_SEND_OTP", "Send OTP")}
+          label={loading ? t("COMMON_SENDING") : t("CS_SEND_OTP")}
           onSubmit={handleSendOtp}
           disabled={cleanAadhaar.length !== 12 || loading}
         />
@@ -428,7 +428,7 @@ const AadhaarVerificationModal = ({
           <div style={{ marginTop: "8px", marginBottom: "16px" }}>
             {timeLeft > 0 ? (
               <p style={{ fontSize: "13px", color: "#505A5F", margin: "4px 0" }}>
-                {`${t("CS_RESEND_ANOTHER_OTP", "Resend OTP in")} ${timeLeft} ${t("CS_RESEND_SECONDS", "seconds")}`}
+                {`${t("CS_RESEND_ANOTHER_OTP", "Resend OTP in")} ${timeLeft} ${t("CS_RESEND_SECONDS")}`}
               </p>
             ) : (
               <p
@@ -436,7 +436,7 @@ const AadhaarVerificationModal = ({
                 style={{ fontSize: "13px", color: "#A82227", cursor: "pointer", fontWeight: 600, margin: "4px 0" }}
                 onClick={handleResendOtp}
               >
-                {t("CS_RESEND_OTP", "Resend OTP")}
+                {t("CS_RESEND_OTP")}
               </p>
             )}
           </div>
@@ -454,7 +454,7 @@ const AadhaarVerificationModal = ({
             <div style={{ flex: 1, minWidth: 0 }}>
               <SubmitBar
                 style={{ width: "100%", margin: 0, height: "40px" }}
-                label={verifying ? t("COMMON_VERIFYING", "Verifying...") : t("CS_VERIFY_OTP", "Verify OTP")}
+                label={verifying ? t("COMMON_VERIFYING") : t("CS_VERIFY_OTP")}
                 onSubmit={handleVerifyOtp}
                 disabled={otp.length !== OTP_LENGTH || verifying}
               />
@@ -491,7 +491,7 @@ const AadhaarVerificationModal = ({
                 }}
               >
                 <EditIcon style={{ width: 15, height: 15, flexShrink: 0 }} />
-                <span>{t("CORE_COMMON_EDIT_AADHAAR_NUMBER", "Edit Aadhaar Number")}</span>
+                <span>{t("CORE_COMMON_EDIT_AADHAAR_NUMBER")}</span>
               </button>
             </div>
           </div>
@@ -529,7 +529,7 @@ const AadhaarVerificationModal = ({
         >
           {formBody}
           {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
-          {toast && !toast.error && <Toast key={toast.id} error={false} label={toast.label} duration={1500} onClose={() => setToast(null)} />}
+          {toast && !toast.error && <Toast key={toast.id} error={false} label={toast.label} duration={2000} onClose={() => setToast(null)} />}
         </Modal>
       </React.Fragment>
     );
@@ -542,7 +542,7 @@ const AadhaarVerificationModal = ({
         {formBody}
       </Card>
 
-      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={toast.error ? 5000 : 1500} onClose={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={toast.error ? 5000 : 2000} onClose={() => setToast(null)} />}
     </React.Fragment>
   );
 };
