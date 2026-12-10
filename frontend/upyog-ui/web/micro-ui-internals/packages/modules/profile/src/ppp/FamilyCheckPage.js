@@ -226,7 +226,7 @@ const PropertySection = ({ data, t }) => {
             <KVRow label="ES_LOCALITY_TYPE" value={display(prop.localityType, t)} />
             <KVRow label="ES_OWNERSHIP_TYPE" value={display(prop.ownershipType, t)} />
             <KVRow label="ES_PROPERTY_ID" value={prop.upyogPropertyId || prop.propertyId || prop.ruralPropertyId} />
-            <KVRow label="PROFILE_PROPERTY_ADDRESS" value={prop.propertyAddress || "N/A"} />
+            <KVRow label="PROFILE_PROPERTY_ADDRESS" value={prop.propertyAddress || t("PROFILE_NOT_APPLICABLE")} />
           </div>
         </div>
       ))}

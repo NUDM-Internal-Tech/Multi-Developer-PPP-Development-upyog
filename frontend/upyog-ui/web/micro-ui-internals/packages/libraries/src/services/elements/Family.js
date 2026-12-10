@@ -2,6 +2,15 @@ import Urls from "../atoms/urls";
 import { Request, ServiceRequest } from "../atoms/Utils/Request";
 
 export const FamilyService = {
+  validateAadhaar: (details) =>
+    ServiceRequest({
+      url: Urls.loginV2.validateAadhaar,
+      data: details,
+      auth: true,
+      method: "POST",
+      userService: true,
+    }),
+
   addFamilyMember: (details) =>
     ServiceRequest({
       url: Urls.profile.addFamilyMember,

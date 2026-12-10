@@ -158,7 +158,7 @@ const FoundFamily = () => {
         <div className="found-family-section-box">
           <StatusTable>
             {familyHeadFields.map(([key, val], idx) => (
-              <Row key={idx} label={t(key)} text={val || "NA"} />
+              <Row key={idx} label={t(key)} text={val || t("PROFILE_NOT_APPLICABLE")} />
             ))}
           </StatusTable>
         </div>
@@ -203,7 +203,7 @@ const FoundFamily = () => {
           ) : (
             <StatusTable>
               {applicantFields.map(([key, val], idx) => (
-                <Row key={idx} label={t(key)} text={val || "NA"} />
+                <Row key={idx} label={t(key)} text={val || t("PROFILE_NOT_APPLICABLE")} />
               ))}
             </StatusTable>
           )}

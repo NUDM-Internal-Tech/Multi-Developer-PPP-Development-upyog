@@ -382,8 +382,15 @@ const Urls = {
 
   loginV2: {
     userLogin: "/user/users/v2/_login",
+    validateAadhaar: "/requester-services-dx/aadhaar/v1/_validate",
     aadharSendOtp: "/requester-services-dx/aadhaar/v1/_sendOtp",
     verifyAadharOtp: "/requester-services-dx/aadhaar/v1/_verifyOtp"
+  },
+
+  taxVerification: {
+    verifyPan: "/requester-services-dx/pan/v1/_verify",
+    verifyTan: "/requester-services-dx/tan/v1/_verify",
+    searchGst: "/requester-services-dx/gst/v1/_search",
   },
 
   profile: {

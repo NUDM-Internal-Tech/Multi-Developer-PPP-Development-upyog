@@ -463,6 +463,57 @@
     }
   }
 
+  .profile-grid-3col .card-label-error,
+  .income-details-card .card-label-error {
+    display: block;
+    width: 100%;
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    box-sizing: border-box;
+  }
+
+  .profile-api-validation-error {
+    display: block;
+    width: 100%;
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    box-sizing: border-box;
+  }
+
+  .profile-api-validation-input-wrap {
+    position: relative;
+    width: 100%;
+
+    .profile-api-validation-field {
+      width: 100%;
+
+      .citizen-card-input {
+        padding-right: 40px;
+      }
+    }
+
+    .profile-api-validation-icon {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      transform: translateY(-50%);
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      pointer-events: none;
+
+      &.profile-api-validation-icon-valid {
+        color: #00703c;
+      }
+
+      &.profile-api-validation-icon-invalid {
+        color: #a82227;
+      }
+    }
+  }
+
   .profile-grid-3col 
   .rc-date-picker-wrapper {
     width: 100% !important;
@@ -479,6 +530,78 @@
     background: #f5f7f8;
     font-size: 16px;
     font-weight: 600;
+  }
+
+  .family-details-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .family-details-tooltip {
+    width: 12px;
+    height: 5px;
+    margin-left: 10px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .family-details-tooltip-text {
+    white-space: pre-wrap;
+    font-size: small;
+    word-wrap: break-word;
+    width: 300px;
+    margin-left: 15px;
+    margin-bottom: -10px;
+  }
+
+  .family-details-date-picker {
+    width: 100%;
+  }
+
+  .family-details-date-picker .rc-date-picker-wrapper {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .family-details-city-dropdown,
+  .family-details-locality-dropdown {
+    .options-card {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+  }
+
+  .profile-voter-id-input-wrap {
+    position: relative;
+
+    .profile-voter-id-input {
+      width: 100%;
+
+      .citizen-card-input {
+        padding-right: 40px;
+      }
+    }
+
+    .profile-voter-id-validation-icon {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      transform: translateY(-50%);
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      pointer-events: none;
+
+      &.profile-voter-id-validation-icon-valid {
+        color: #00703c;
+      }
+
+      &.profile-voter-id-validation-icon-invalid {
+        color: #a82227;
+      }
+    }
   }
 
   .profile-dropdown-scroll {
@@ -1663,8 +1786,48 @@
     align-items: flex-start;
   }
 
+  .income-details-field-full-width {
+    width: 100%;
+  }
+
+  .select-wrap.income-details-field-full-width {
+    .select,
+    .select-active {
+      width: 100%;
+    }
+
+    .options-card {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+  }
+
+  .text-input.income-details-field-full-width {
+    input {
+      width: 100%;
+    }
+  }
+
+  .radio-wrap.income-details-radio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+
+    > div {
+      display: flex;
+      align-items: center;
+      margin: 0 24px 0 0;
+    }
+  }
+
+  .radio-wrap.income-details-radio-tax-id {
+    margin: 15px;
+  }
+
   .income-details-tax-wrap {
     flex: 1;
+    min-width: 0;
   }
 
   .income-details-validate-btn {
@@ -1733,6 +1896,11 @@
     padding: 4px;
     display: flex;
     align-items: center;
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
   }
 
   .income-details-add-wrapper {

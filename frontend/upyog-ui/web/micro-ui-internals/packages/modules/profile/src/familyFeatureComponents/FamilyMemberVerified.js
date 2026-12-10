@@ -179,19 +179,19 @@ const FamilyMemberVerified = () => {
         <StatusTable>
           <Row
             label={t("CORE_COMMON_NAME")}
-            text={verifiedMember?.name || verifiedMember?.demographics?.name || "NA"}
+            text={verifiedMember?.name || verifiedMember?.demographics?.name || t("CS_NA")}
           />
           <Row
             label={t("CORE_COMMON_PROFILE_DOB")}
-            text={verifiedMember?.dob || verifiedMember?.demographics?.dob || "NA"}
+            text={verifiedMember?.dob || verifiedMember?.demographics?.dob || t("CS_NA")}
           />
           <Row
             label={t("CORE_COMMON_PROFILE_GENDER")}
-            text={t(verifiedMember?.gender || verifiedMember?.demographics?.gender) || "NA"}
+            text={t(verifiedMember?.gender || verifiedMember?.demographics?.gender) || t("CS_NA")}
           />
           <Row
             label={t("CORE_COMMON_AADHAR_NUMBER")}
-            text={verifiedMember?.maskedAadhaar || (aadhaarLast4 ? `XXXX-XXXX-${aadhaarLast4}` : "NA")}
+            text={verifiedMember?.maskedAadhaar || (aadhaarLast4 ? `XXXX-XXXX-${aadhaarLast4}` : t("CS_NA"))}
           />
         </StatusTable>
 

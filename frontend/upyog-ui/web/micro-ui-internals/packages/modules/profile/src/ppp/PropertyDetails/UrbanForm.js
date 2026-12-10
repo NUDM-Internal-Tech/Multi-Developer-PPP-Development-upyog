@@ -260,7 +260,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
       const options = activeOwners.map((owner, index) => ({
         ...owner,
         code: String(index),
-        name: `${owner.name || "PROFILE_PROPERTY_OWNER"} (${maskMobile(getOwnerMobile(owner))})`,
+        name: `${owner.name || t("PROFILE_PROPERTY_OWNER")} (${maskMobile(getOwnerMobile(owner))})`,
       }));
       setOwnerOptions(options);
       setSelectedOwner(options.length === 1 ? options[0] : null);
@@ -338,7 +338,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
               value={propertyId}
               onChange={handleSearchInputChange}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Search by Property ID"
+              placeholder={t("PROPERTY_SEARCH_BY_PROPERTY_ID")}
               signature={true}
               signatureImg={
                 <SearchIconSvg
@@ -392,11 +392,11 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
             </div>
             <div className="urban-property-card-field">
               <div className="urban-property-card-label">{t("PROFILE_PROPERTY_ADDRESS")}</div>
-              <div className="urban-property-card-value">{candidate.propertyAddress || "NA"}</div>
+              <div className="urban-property-card-value">{candidate.propertyAddress || t("PROFILE_NOT_APPLICABLE")}</div>
             </div>
             <div className="urban-property-card-field">
               <div className="urban-property-card-label">{t("PROFILE_OWNER_NAME")}</div>
-              <div className="urban-property-card-value">{candidate.ownerName || "NA"}</div>
+              <div className="urban-property-card-value">{candidate.ownerName || t("PROFILE_NOT_APPLICABLE")}</div>
             </div>
           </div>
           {(ownerOptions.length > 1 || ownerSelectionRequired) && !otpReference && (
@@ -462,7 +462,7 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
             const propertyIdValue = property.propertyId || "";
             const status = property.status
               ? property.status.charAt(0) + property.status.slice(1).toLowerCase()
-              : "NA";
+              : t("PROFILE_NOT_APPLICABLE");
 
             return (
               <Card
@@ -472,9 +472,9 @@ const UrbanPropertyForm = ({ data = {}, onChange, disabled = false, existingProp
                 <div className="urban-property-card-details">
                   {[
                     [t("PROFILE_PROPERTY_TAX_AMOUNT"), `₹ ${property.propertyTaxAmount ?? 0}`],
-                    [t("PROFILE_PROPERTY_ID"), propertyIdValue || "NA"],
-                    [t("PROFILE_OWNER_NAME"), property.ownerName || "NA"],
-                    [t("PROFILE_PROPERTY_ADDRESS"), property.propertyAddress || "NA"],
+                    [t("PROFILE_PROPERTY_ID"), propertyIdValue || t("PROFILE_NOT_APPLICABLE")],
+                    [t("PROFILE_OWNER_NAME"), property.ownerName || t("PROFILE_NOT_APPLICABLE")],
+                    [t("PROFILE_PROPERTY_ADDRESS"), property.propertyAddress || t("PROFILE_NOT_APPLICABLE")],
                     [t("PROFILE_STATUS"), status],
                   ].map(([label, value]) => (
                     <div key={label} className="urban-property-card-field">

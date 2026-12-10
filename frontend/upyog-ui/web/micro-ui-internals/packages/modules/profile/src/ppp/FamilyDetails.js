@@ -28,11 +28,10 @@
 import React, { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Dropdown, FormStep, TextInput, DatePicker, Toast, InfoBannerIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, FormStep, TextInput, DatePicker, Toast, InfoBannerIcon, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
 import { FormField, getFamilyMembers, formatMasterOptions } from "../utils";
 import { AADHAAR_LENGTH } from "../utils/constants";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
-import {profileStyles} from "../utils/profileStyles";
 
 const YES_NO_OPTIONS = [
   { code: "YES", i18nKey: "YES" },
@@ -68,7 +67,6 @@ const ELECTRICITY_FIELDS_LIST = ["electricityConsumerNo", "electricityProvider",
 
 const NAME_MAX_LENGTH = 50;
 const NAME_REGEX = /^[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F .'-]*$/;
-const AADHAAR_REGEX = new RegExp(`^[2-9][0-9]{${AADHAAR_LENGTH - 1}}$`);
 const PINCODE_REGEX = /^[0-9]{6}$/;
 const CONSUMER_NO_REGEX = /^[A-Za-z0-9\-/]{1,20}$/;
 
@@ -102,6 +100,16 @@ const splitName = (full = "") => {
 };
 
 const isRelativeVisible = (prefix, form) => prefix !== "spouse" || isMarried(form.maritalStatus);
+
+const getDuplicateAadhaarFields = (form) => {
+  const aadhaarFields = RELATIVES
+    .filter((prefix) => isRelativeVisible(prefix, form) && isYes(form[`${prefix}Alive`]))
+    .map((prefix) => [`${prefix}Aadhaar`, form[`${prefix}Aadhaar`]])
+    .filter(([, value]) => value);
+  const counts = new Map();
+  aadhaarFields.forEach(([, value]) => counts.set(value, (counts.get(value) || 0) + 1));
+  return new Set(aadhaarFields.filter(([, value]) => counts.get(value) > 1).map(([field]) => field));
+};
 
 const buildInitialForm = (saved = {}, profile = {}) => {
   const prefillNames = {
@@ -142,15 +150,12 @@ const buildInitialForm = (saved = {}, profile = {}) => {
 // ─── SectionHeader ────────────────────────────────────────────────────────────
 
 const SectionHeader = ({ title, tooltip }) => (
-  <div
-    className="profile-section-header create-profile-section-title"
-    style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px" }}
-  >
+  <div className="profile-section-header create-profile-section-title family-details-section-header">
     <span>{title}</span>
     {tooltip && (
-      <div className="tooltip" style={profileStyles.toolTip}>
+      <div className="tooltip family-details-tooltip">
         <InfoBannerIcon />
-        <span className="tooltiptext" style={profileStyles.toolTipText}>
+        <span className="tooltiptext family-details-tooltip-text">
           {tooltip}
         </span>
       </div>
@@ -160,9 +165,13 @@ const SectionHeader = ({ title, tooltip }) => (
 
 // ─── RelativeFields ───────────────────────────────────────────────────────────
 
-const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, stateId }) => {
+const RelativeFields = ({ prefix, form, errors, apiValidationErrors, duplicateAadhaarFields, setField, t, disabled, maxDate, stateId }) => {
   const P = prefix.toUpperCase();
   const alive = form[`${prefix}Alive`];
+  const aadhaarField = `${prefix}Aadhaar`;
+  const aadhaarValidation = duplicateAadhaarFields.has(aadhaarField)
+    ? { status: "invalid", message: "FAMILY_AADHAAR_DUPLICATE", value: form[aadhaarField] }
+    : apiValidationErrors[aadhaarField];
 
   return (
     <>
@@ -207,32 +216,72 @@ const RelativeFields = ({ prefix, form, errors, setField, t, disabled, maxDate, 
       )}
 
       {isYes(alive) && (
-        <FormField label={t(`FAMILY_${P}_AADHAAR_NUMBER`)} required error={errors[`${prefix}Aadhaar`]} t={t}>
-          <TextInput
-            t={t}
-            type="text"
-            name={`${prefix}Aadhaar`}
-            value={formatAadhaar(form[`${prefix}Aadhaar`])}
-            placeholder="XXXX XXXX XXXX"
-            inputMode="numeric"
-            maxLength={AADHAAR_LENGTH + Math.floor((AADHAAR_LENGTH - 1) / 4)}
-            onChange={(e) => setField(`${prefix}Aadhaar`, e.target.value.replace(/\D/g, "").slice(0, AADHAAR_LENGTH))}
-            disable={disabled}
-          />
+        <FormField
+          label={t(`FAMILY_${P}_AADHAAR_NUMBER`)}
+          required
+          error={errors[aadhaarField] === "FAMILY_AADHAAR_DUPLICATE" ? null : errors[aadhaarField]}
+          t={t}
+        >
+          <>
+            <div className="profile-api-validation-input-wrap">
+              <TextInput
+                t={t}
+                type="text"
+                name={`${prefix}Aadhaar`}
+                value={formatAadhaar(form[`${prefix}Aadhaar`])}
+                placeholder="XXXX XXXX XXXX"
+                inputMode="numeric"
+                maxLength={AADHAAR_LENGTH + Math.floor((AADHAAR_LENGTH - 1) / 4)}
+                onChange={(e) => setField(`${prefix}Aadhaar`, e.target.value.replace(/\D/g, "").slice(0, AADHAAR_LENGTH))}
+                disable={disabled}
+                className="profile-api-validation-field"
+              />
+              {aadhaarValidation?.value === form[aadhaarField] && (
+                <span
+                  className={`profile-api-validation-icon profile-api-validation-icon-${aadhaarValidation.status}`}
+                  role="status"
+                  aria-label={
+                    aadhaarValidation.status === "valid"
+                      ? t("PROFILE_VALIDATED")
+                      : aadhaarValidation.status === "invalid"
+                        ? t(aadhaarValidation.message)
+                        : t("COMMON_VALIDATING")
+                  }
+                  title={
+                    aadhaarValidation.status === "invalid"
+                      ? t(aadhaarValidation.message)
+                      : undefined
+                  }
+                >
+                  {aadhaarValidation.status === "valid"
+                    ? "✓"
+                    : aadhaarValidation.status === "invalid"
+                      ? "✕"
+                      : "…"}
+                </span>
+              )}
+            </div>
+            {aadhaarValidation?.status === "invalid" && aadhaarValidation.value === form[aadhaarField] && (
+                <CardLabelError className="profile-api-validation-error">
+                  {t(aadhaarValidation.message)}
+                </CardLabelError>
+              )}
+          </>
         </FormField>
       )}
 
       {isNo(alive) && (
         <>
           <FormField label={t(`FAMILY_${P}_DEATH_DATE`)} required error={errors[`${prefix}DeathDate`]} t={t}>
-            <DatePicker
-              date={form[`${prefix}DeathDate`]}
-              max={maxDate}
-              onChange={(v) => setField(`${prefix}DeathDate`, v)}
-              placeholder="DD/MM/YYYY"
-              disabled={disabled}
-              style={{ width: "100%" }}
-            />
+            <div className="family-details-date-picker">
+              <DatePicker
+                date={form[`${prefix}DeathDate`]}
+                max={maxDate}
+                onChange={(v) => setField(`${prefix}DeathDate`, v)}
+                placeholder="DD/MM/YYYY"
+                disabled={disabled}
+              />
+            </div>
           </FormField>
 
           <DocumentUploadCard
@@ -324,7 +373,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
         t={t}
         placeholder={t("SELECT")}
         disable={disabled}
-        optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+        className="family-details-city-dropdown"
       />
     </FormField>
 
@@ -337,7 +386,7 @@ const AddressSection = ({ form, errors, setField, t, disabled, allCities, struct
         t={t}
         placeholder={t("SELECT")}
         disable={disabled || !form.addressCity}
-        optionCardStyles={{ overflowY: "auto", maxHeight: "300px" }}
+        className="family-details-locality-dropdown"
       />
     </FormField>
 
@@ -483,7 +532,9 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
   const profileStep = formData?.profileDetails || {};
   const [form, setFormState] = useState(() => buildInitialForm(saved, profileStep));
   const [errors, setErrors] = useState({});
+  const [apiValidationErrors, setApiValidationErrors] = useState({});
   const [toast, setToast] = useState(null);
+  const [validatingAadhaar, setValidatingAadhaar] = useState(false);
   const maxDate = todayISO();
 
   // ── HOF detection ──────────────────────────────────────────────────────────
@@ -509,10 +560,36 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     [fetchedLocalities],
   );
 
+  const validateAadhaar = async (field, value) => {
+    setApiValidationErrors((prev) => ({ ...prev, [field]: { value, status: "loading", message: null } }));
+    let result;
+    try {
+      const response = await Digit.FamilyService.validateAadhaar({ aadhaarNumber: value });
+      result =
+        response?.isVerified === true
+          ? { status: "valid", message: null }
+          : { status: "invalid", message: response?.message || "FAMILY_AADHAAR_INVALID" };
+    } catch (err) {
+      result = {
+        status: "invalid",
+        message:
+          err?.response?.data?.message ||
+          err?.response?.data?.Errors?.[0]?.message ||
+          err?.response?.data?.Errors?.[0]?.description ||
+          "CORE_COMMON_ERROR",
+      };
+    }
+
+    setApiValidationErrors((prev) =>
+      prev[field]?.value === value ? { ...prev, [field]: { value, ...result } } : prev,
+    );
+    return { field, value, ...result };
+  };
 
   // ── Field setter ───────────────────────────────────────────────────────────
   const setField = (field, value) => {
     const changed = (form[field]?.code ?? form[field]) !== (value?.code ?? value);
+    const nextForm = { ...form, [field]: value };
     const dependents = changed ? RESET_ON_CHANGE[field] || [] : [];
     setFormState((prev) => {
       const next = { ...prev, [field]: value };
@@ -528,13 +605,25 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       });
       return next;
     });
+    setApiValidationErrors((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      dependents.forEach((k) => delete next[k]);
+      return next;
+    });
+    if (
+      /^(father|mother|spouse)Aadhaar$/.test(field) &&
+      value.length === AADHAAR_LENGTH &&
+      changed &&
+      !getDuplicateAadhaarFields(nextForm).has(field)
+    ) {
+      validateAadhaar(field, value);
+    }
   };
 
   // ── Validation ─────────────────────────────────────────────────────────────
   const collectErrors = () => {
     const e = {};
-    const aadhaarOwners = {};
-
     if (!form.maritalStatus) e.maritalStatus = "FAMILY_MARITAL_STATUS_REQUIRED";
     if (isDivorced(form.maritalStatus) && !form.divorceCertificate) e.divorceCertificate = "FAMILY_DIVORCE_CERTIFICATE_REQUIRED";
 
@@ -555,8 +644,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       if (isYes(alive)) {
         const aadhaar = form[`${p}Aadhaar`];
         if (!aadhaar) e[`${p}Aadhaar`] = "FAMILY_AADHAAR_REQUIRED";
-        else if (!AADHAAR_REGEX.test(aadhaar)) e[`${p}Aadhaar`] = "FAMILY_AADHAAR_INVALID";
-        else (aadhaarOwners[aadhaar] = aadhaarOwners[aadhaar] || []).push(`${p}Aadhaar`);
       } else {
         const death = form[`${p}DeathDate`];
         if (!death) e[`${p}DeathDate`] = "FAMILY_DEATH_DATE_REQUIRED";
@@ -565,9 +652,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       }
     });
 
-    Object.values(aadhaarOwners).forEach((keys) => {
-      if (keys.length > 1) keys.forEach((k) => (e[k] = "FAMILY_AADHAAR_DUPLICATE"));
-    });
+    getDuplicateAadhaarFields(form).forEach((field) => (e[field] = "FAMILY_AADHAAR_DUPLICATE"));
 
     // Address & Electricity are collected only for the HOF's own form
     if (!hideAddressElectricity) {
@@ -638,7 +723,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     return payload;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isViewMode) {
       onSelect(config.key, compilePayload());
       return;
@@ -647,10 +732,36 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       setToast({ error: true, label: t("PLEASE_FILL_MANDATORY_FIELDS"), id: Date.now() });
       return;
     }
-    onSelect(config.key, compilePayload());
+
+    const aadhaarFields = RELATIVES
+      .filter((prefix) => isRelativeVisible(prefix, form) && isYes(form[`${prefix}Alive`]))
+      .map((prefix) => ({ field: `${prefix}Aadhaar`, value: form[`${prefix}Aadhaar`] }));
+    setApiValidationErrors({});
+    setValidatingAadhaar(true);
+    try {
+      const validationResults = await Promise.all(aadhaarFields.map(({ field, value }) => validateAadhaar(field, value)));
+      const aadhaarErrors = validationResults.filter(({ status }) => status === "invalid");
+      if (aadhaarErrors.length) {
+        return;
+      }
+      onSelect(config.key, compilePayload());
+    } finally {
+      setValidatingAadhaar(false);
+    }
   };
 
-  const relativeProps = { form, errors, setField, t, disabled: isViewMode, maxDate, stateId };
+  const duplicateAadhaarFields = getDuplicateAadhaarFields(form);
+  const relativeProps = {
+    form,
+    errors,
+    apiValidationErrors,
+    duplicateAadhaarFields,
+    setField,
+    t,
+    disabled: isViewMode,
+    maxDate,
+    stateId,
+  };
 
   return (
     <React.Fragment>
@@ -664,7 +775,11 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
           },
         }}
         onSelect={handleNext}
-        isDisabled={isViewMode ? false : !isFormComplete}
+        isDisabled={
+          isViewMode
+            ? false
+            : !isFormComplete || validatingAadhaar || Object.values(apiValidationErrors).some(({ status }) => status === "loading")
+        }
         t={t}
       >
         <div className="profile-grid-3col">

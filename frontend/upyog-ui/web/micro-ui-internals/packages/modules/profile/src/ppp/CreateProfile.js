@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams, useLocation } from "react-router-dom";
 import {
@@ -105,6 +105,18 @@ const YES_NO_OPTIONS = [
   { code: "YES", name: "Yes" },
   { code: "NO", name: "No" },
 ];
+
+const VOTER_ID_VERIFY_URL = "/requester-services-dx/voterid/v1/_verify";
+
+const getVoterIdVerificationError = (response, t) =>
+  response?.Errors?.[0]?.message ||
+  response?.Errors?.[0]?.description ||
+  (response?.isVerified === false || response?.isValid === false || response?.valid === false
+    ? response?.message || t("CORE_COMMON_ERROR")
+    : null) ||
+  (response?.responseInfo?.status && response.responseInfo.status !== "SUCCESS"
+    ? response.responseInfo.message || t("CORE_COMMON_ERROR")
+    : null);
 
 // Dropdown options for Birth Location (Urban / Rural)
 const getSelectedOption = (value, options = []) => {
@@ -392,6 +404,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [errors, setErrors] = useState({});
   const [toast, setToast] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [voterIdValidation, setVoterIdValidation] = useState({ value: "", status: "idle" });
+  const voterIdValidationRequest = useRef(0);
 
   //helper to show toast
   const showToast = (error, label) => setToast({ error, label, id: Date.now() });
@@ -456,6 +470,62 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const isSchoolProof = birthProofCode.includes("SCHOOL");
   const isPassportProof = birthProofCode.includes("PASSPORT");
   const isElectoralProof = birthProofCode.includes("ELECTORAL") || birthProofCode.includes("VOTER");
+
+  useEffect(() => {
+    const value = (form.voterIdNumber || "").trim();
+    const requestId = ++voterIdValidationRequest.current;
+
+    if (isViewMode || !isVoterEnrolled || !value) {
+      setVoterIdValidation({ value, status: "idle" });
+      if (!isVoterEnrolled || !value) {
+        setErrors((prev) => ({ ...prev, voterIdNumber: null }));
+      }
+      return () => {
+        if (voterIdValidationRequest.current === requestId) voterIdValidationRequest.current += 1;
+      };
+    }
+
+    const formatError = validators.voterIdNumber(value);
+    if (formatError) {
+      setVoterIdValidation({ value, status: "invalid" });
+      setErrors((prev) => ({ ...prev, voterIdNumber: formatError }));
+      return () => {
+        if (voterIdValidationRequest.current === requestId) voterIdValidationRequest.current += 1;
+      };
+    }
+
+    setVoterIdValidation({ value, status: "pending" });
+    const timeoutId = setTimeout(async () => {
+      try {
+        const response = await Digit.CustomService.getResponse({
+          url: VOTER_ID_VERIFY_URL,
+          data: { epicNumber: value },
+        });
+        if (voterIdValidationRequest.current !== requestId) return;
+
+        const verificationError = getVoterIdVerificationError(response, t);
+        setVoterIdValidation({ value, status: verificationError ? "invalid" : "valid" });
+        setErrors((prev) => ({ ...prev, voterIdNumber: verificationError || null }));
+      } catch (err) {
+        if (voterIdValidationRequest.current !== requestId) return;
+        console.error("Voter ID verification error:", err);
+        const errorMessage =
+          err?.response?.data?.Errors?.[0]?.message ||
+          err?.response?.data?.Errors?.[0]?.description ||
+          err?.Errors?.[0]?.message ||
+          err?.Errors?.[0]?.description ||
+          t("CORE_COMMON_ERROR");
+        setVoterIdValidation({ value, status: "invalid" });
+        setErrors((prev) => ({ ...prev, voterIdNumber: errorMessage }));
+      }
+    }, 400);
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (voterIdValidationRequest.current === requestId) voterIdValidationRequest.current += 1;
+    };
+  }, [form.voterIdNumber, isVoterEnrolled, isViewMode, t]);
+
   const { data: fetchedLocalities = [], isLoading: isLoadingLocalities } = Digit.Hooks.useBoundaryLocalities(
     form.birthCity?.code || form.birthCity,
     "revenue",
@@ -560,6 +630,10 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   };
 
   // Collects every validation error for the current values (pure: does not touch state)
+  const isVoterIdVerified =
+    !isVoterEnrolled ||
+    (voterIdValidation.status === "valid" && voterIdValidation.value === form.voterIdNumber.trim());
+
   const collectErrors = () => {
     const nextErrors = {};
 
@@ -622,6 +696,12 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       else {
         const voterIdError = validators.voterIdNumber(form.voterIdNumber);
         if (voterIdError) nextErrors.voterIdNumber = voterIdError;
+        else if (
+          voterIdValidation.status === "invalid" &&
+          voterIdValidation.value === form.voterIdNumber.trim()
+        ) {
+          nextErrors.voterIdNumber = errors.voterIdNumber || "CORE_COMMON_ERROR";
+        }
       }
       if (!form.voterEro?.trim()) nextErrors.voterEro = "PROFILE_VOTER_ERO_REQUIRED";
       if (!voterProofFile?.fileStoreId) nextErrors.voterProofFile = "PROFILE_PROOF_REQUIRED";
@@ -667,7 +747,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   };
 
   // Save & Next stays disabled until every mandatory field / document is filled and valid
-  const isFormComplete = Object.keys(collectErrors()).length === 0;
+  const isFormComplete = Object.keys(collectErrors()).length === 0 && isVoterIdVerified;
 
   // Validation on submit: shows the inline errors
   const validateForm = () => {
@@ -709,7 +789,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       return;
     }
 
-    if (!validateForm()) {
+    if (!validateForm() || !isVoterIdVerified) {
       showToast(true, t("PLEASE_FILL_MANDATORY_FIELDS"));
       return;
     }
@@ -835,13 +915,13 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         {/* Form Fields: Dynamic 3-Column Per Row Grid */}
         <div className="profile-grid-3col">
           <div className="create-profile-section-title">
-            {t("CORE_COMMON_PROFILE_PERSONAL_DETAILS", "Personal Details")}
+            {t("CORE_COMMON_PROFILE_PERSONAL_DETAILS")}
           </div>
 
           {/* Row 1 */}
           <FormField
-            label={t("PROFILE_FIRST_NAME", "First Name")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            label={t("PROFILE_FIRST_NAME")}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             required
             error={errors.firstName}
             t={t}
@@ -851,14 +931,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               type="text"
               name="firstName"
               value={form.firstName}
-              placeholder={t("PROFILE_FIRST_NAME", "First Name")}
+              placeholder={t("PROFILE_FIRST_NAME")}
               disable={true}
             />
           </FormField>
 
           <FormField
-            label={t("PROFILE_LAST_NAME", "Last Name")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            label={t("PROFILE_LAST_NAME")}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             t={t}
           >
             <TextInput
@@ -866,14 +946,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
               type="text"
               name="lastName"
               value={form.lastName}
-              placeholder={t("PROFILE_LAST_NAME", "Last Name")}
+              placeholder={t("PROFILE_LAST_NAME")}
               disable={true}
             />
           </FormField>
 
           <FormField
             label={t("CORE_COMMON_PROFILE_GENDER")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             required
             error={errors.gender}
             t={t}
@@ -892,7 +972,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
 
           <FormField
             label={t("CORE_COMMON_PROFILE_DOB")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             required
             error={errors.dob}
             t={t}
@@ -908,8 +988,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           </FormField>
 
           <FormField
-            label={t("PROFILE_AGE", "Age")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            label={t("PROFILE_AGE")}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             required
             error={errors.age}
             t={t}
@@ -920,7 +1000,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {/* Row 2 */}
           <FormField
             label={t("CORE_COMMON_PROFILE_MOBILE_NUMBER")}
-            labelSuffix={<span style={{ color: "#A82227" }}> (as per aadhaar)</span>}
+            labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>}
             required
             error={errors.mobileNumber}
             t={t}
@@ -933,7 +1013,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_ALT_MOBILE_NUMBER")} error={errors.altContactNumber} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_ALT_MOBILE_NUMBER")} >
             <MobileNumber
               value={form.altContactNumber}
               name="altContactNumber"
@@ -942,7 +1022,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
             />
           </FormField>
 
-          <FormField label={t("CORE_COMMON_PROFILE_EMAIL")} required error={errors.emailId} t={t}>
+          <FormField label={t("CORE_COMMON_PROFILE_EMAIL")} labelSuffix={<span style={{ color: "#A82227" }}> {t("PROFILE_AS_PER_AADHAAR")}</span>} required error={errors.emailId} t={t}>
             <TextInput
               t={t}
               type="email"
@@ -1105,24 +1185,45 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           {isVoterEnrolled && (
             <>
               <FormField label={t("PROFILE_VOTER_ID_NUMBER")} required error={errors.voterIdNumber} t={t}>
-                <TextInput
-                  t={t}
-                  type="text"
-                  name="voterIdNumber"
-                  value={form.voterIdNumber}
-                  placeholder="ABC1234567"
-                  maxlength={10}
-                  pattern="[A-Z]{3}[0-9]{7}"
-                  onChange={(e) => {
-                    const value = e.target.value.slice(0, 10).toUpperCase();
-                    setFieldValue("voterIdNumber", value);
-                    setErrors((prev) => ({
-                      ...prev,
-                      voterIdNumber: value ? validators.voterIdNumber(value) : null,
-                    }));
-                  }}
-                  disable={isViewMode}
-                />
+                <div className="profile-voter-id-input-wrap">
+                  <TextInput
+                    t={t}
+                    type="text"
+                    name="voterIdNumber"
+                    value={form.voterIdNumber}
+                    placeholder="ABC1234567"
+                    maxlength={10}
+                    pattern="[A-Z]{3}[0-9]{7}"
+                    className="profile-voter-id-input"
+                    onChange={(e) => {
+                      const value = e.target.value.slice(0, 10).toUpperCase();
+                      const formatError = value ? validators.voterIdNumber(value) : null;
+                      setFieldValue("voterIdNumber", value);
+                      setVoterIdValidation({ value, status: formatError ? "invalid" : value ? "pending" : "idle" });
+                      setErrors((prev) => ({ ...prev, voterIdNumber: formatError }));
+                    }}
+                    disable={isViewMode}
+                  />
+                  {voterIdValidation.value === form.voterIdNumber.trim() &&
+                    (voterIdValidation.status === "valid" || voterIdValidation.status === "invalid") && (
+                      <span
+                        className={`profile-voter-id-validation-icon profile-voter-id-validation-icon-${voterIdValidation.status}`}
+                        role="img"
+                        aria-label={
+                          voterIdValidation.status === "valid"
+                            ? t("PROFILE_VOTER_ID_VALID")
+                            : t(errors.voterIdNumber || "ERR_DEFAULT_INPUT_FIELD_MSG")
+                        }
+                        title={
+                          voterIdValidation.status === "valid"
+                            ? t("PROFILE_VOTER_ID_VALID")
+                            : t(errors.voterIdNumber || "ERR_DEFAULT_INPUT_FIELD_MSG")
+                        }
+                      >
+                        {voterIdValidation.status === "valid" ? "✓" : "✕"}
+                      </span>
+                    )}
+                </div>
               </FormField>
               <FormField label={t("PROFILE_VOTER_ERO")} required error={errors.voterEro} t={t}>
                 <TextInput
@@ -1166,7 +1267,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           </FormField>
 
           {isSpeciallyAbled && (
-            <FormField label={t("PROFILE_DIVYANG_STATUS", "Divyang Status")} required error={errors.divyangStatus} t={t}>
+            <FormField label={t("PROFILE_DIVYANG_STATUS")} required error={errors.divyangStatus} t={t}>
               <Dropdown
                 selected={form.divyangStatus}
                 select={(value) => {
@@ -1465,7 +1566,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       {/* Toast Notification Container */}
       {toast && (
         <div className="profile-toast-container">
-          <Toast key={toast.id} error={toast.error} label={toast.label} duration={4000} onClose={() => setToast(null)} />
+          <Toast key={toast.id} error={toast.error} label={toast.label} duration={2000} onClose={() => setToast(null)} />
         </div>
       )}
     </React.Fragment>

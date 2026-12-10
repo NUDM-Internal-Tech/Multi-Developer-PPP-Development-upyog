@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FormStep, Dropdown, TextInput, UploadFile, RadioButtons, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { FormStep, Dropdown, TextInput, UploadFile, RadioButtons, DeleteIcon, CardLabelError } from "@nudmcdgnpm/digit-ui-react-components";
 import { TAX_VALIDATORS, FormField, formatMasterOptions } from "../utils";
 import DocumentUploadCard from "../utils/DocumentUploadCard";
 
@@ -16,11 +16,26 @@ import DocumentUploadCard from "../utils/DocumentUploadCard";
  * - Keyed by stable `inc.id` (not index) to prevent async upload race conditions.
  */
 
-const fullWidth = { width: "100%" };
-
 const hasValidAnnualIncome = (value) => {
   const amount = Number(value);
   return value !== "" && Number.isFinite(amount) && amount > 0;
+};
+
+const formatDateForTaxVerification = (value) => {
+  if (!value) return "";
+  if (typeof value === "number") {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+  }
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+    const [day, month, year] = value.split("/");
+    return `${year}-${month}-${day}`;
+  }
+  if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+    const [day, month, year] = value.split("-");
+    return `${year}-${month}-${day}`;
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
 };
 
 const createBlankIncome = () => ({
@@ -32,6 +47,7 @@ const createBlankIncome = () => ({
   taxIdNumber: "",
   taxIdError: null,
   taxIdValidated: false,
+  verificationSource: null,
   validateStatus: null,
   taxProof: null,
   uploadedTaxProof: null,
@@ -45,6 +61,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
   const isViewMode = searchParams.get("mode") === "view" || !!config?.isViewMode;
   const saved = formData?.[config?.key] || {};
   const stateId = Digit.ULBService.getStateId();
+  const tenantId = Digit.ULBService.getCurrentTenantId() || stateId;
   const [hasIncomeSource, setHasIncomeSource] = useState(saved.hasIncomeSource || null);
 
   // Restore from saved.incomeList, or fallback from legacy single-income object
@@ -63,6 +80,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
           taxIdNumber: saved.taxIdNumber || "",
           taxIdError: null,
           taxIdValidated: saved.taxIdValidated || false,
+          verificationSource: saved.verificationSource || null,
           validateStatus: saved.taxIdValidated ? "success" : null,
           taxProof: saved.uploadedTaxProof ? { name: t("PROFILE_FILE_UPLOADED") } : null,
           uploadedTaxProof: saved.uploadedTaxProof || null,
@@ -135,6 +153,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
       taxIdType: val,
       taxIdNumber: "",
       taxIdValidated: false,
+      verificationSource: null,
       validateStatus: null,
       taxIdError: null,
       taxProof: null,
@@ -151,28 +170,96 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
     updateIncomeById(inc.id, {
       taxIdNumber: val,
       taxIdValidated: false,
+      verificationSource: null,
       validateStatus: null,
       taxIdError: val && !isValid ? t("PROFILE_INVALID_TAX_ID") : null,
     });
   };
 
-  const handleValidateTaxId = (inc) => {
+  const handleValidateTaxId = async (inc) => {
     if (!inc.taxIdNumber || !inc.taxIdType) return;
     const isValid = TAX_VALIDATORS[inc.taxIdType.code]?.pattern.test(inc.taxIdNumber);
-    if (isValid) {
-      updateIncomeById(inc.id, {
-        taxIdValidated: true,
-        validateStatus: "success",
-        taxIdError: null,
-        taxProof: null,
-        uploadedTaxProof: null,
-        taxProofError: null,
-      });
-    } else {
+    if (!isValid) {
       updateIncomeById(inc.id, {
         taxIdValidated: false,
         validateStatus: "error",
         taxIdError: t("PROFILE_INVALID_TAX_ID"),
+      });
+      return;
+    }
+
+    const requestData = { tenantId };
+    if (inc.taxIdType.code === "PAN") {
+      const profile = formData?.profileDetails || {};
+      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ") || profile.name || "";
+      const dob = formatDateForTaxVerification(profile.dob);
+      if (!String(fullName).trim() || !dob) {
+        updateIncomeById(inc.id, {
+          taxIdValidated: false,
+          validateStatus: "error",
+          taxIdError: t("PROFILE_FIELD_REQUIRED"),
+        });
+        return;
+      }
+      requestData.pan = inc.taxIdNumber;
+      requestData.fullName = String(fullName).trim();
+      requestData.dob = dob;
+      if (profile.gender?.code || profile.gender?.value || profile.gender) {
+        requestData.gender = profile.gender?.code || profile.gender?.value || profile.gender;
+      }
+    } else if (inc.taxIdType.code === "TAN") {
+      requestData.tan = inc.taxIdNumber;
+    } else if (inc.taxIdType.code === "GST") {
+      requestData.gstin = inc.taxIdNumber;
+    } else {
+      return;
+    }
+
+    updateIncomeById(inc.id, { taxIdValidating: true, taxIdError: null });
+    try {
+      const response =
+        inc.taxIdType.code === "PAN"
+          ? await Digit.TaxVerificationService.verifyPan(requestData)
+          : inc.taxIdType.code === "TAN"
+            ? await Digit.TaxVerificationService.verifyTan(requestData)
+            : await Digit.TaxVerificationService.searchGst(requestData);
+
+      if (response?.isVerified === true) {
+        updateIncomeById(inc.id, {
+          taxIdValidated: true,
+          taxIdValidating: false,
+          verificationSource: response.source || null,
+          validateStatus: "success",
+          taxIdError: null,
+          taxProof: null,
+          uploadedTaxProof: null,
+          taxProofError: null,
+        });
+      } else {
+        updateIncomeById(inc.id, {
+          taxIdValidated: false,
+          taxIdValidating: false,
+          verificationSource: null,
+          validateStatus: "error",
+          taxIdError:
+            response?.errorDetails?.errorMessage ||
+            response?.message ||
+            t("PROFILE_INVALID_TAX_ID"),
+        });
+      }
+    } catch (error) {
+      console.error("Tax ID verification error:", error);
+      updateIncomeById(inc.id, {
+        taxIdValidated: false,
+        taxIdValidating: false,
+        verificationSource: null,
+        validateStatus: "error",
+        taxIdError:
+          error?.response?.data?.errorDetails?.errorMessage ||
+          error?.response?.data?.message ||
+          error?.response?.data?.Errors?.[0]?.message ||
+          error?.response?.data?.Errors?.[0]?.description ||
+          t("CORE_COMMON_ERROR"),
       });
     }
   };
@@ -290,15 +377,14 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
           onSelect={(val) => !isViewMode && setHasIncomeSource(val.code)}
           disabled={isViewMode}
           name="hasIncomeSource"
-          style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
-          innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
+          additionalWrapperClass="income-details-radio"
         />
 
         {/* Income Cards — rendered only when hasIncomeSource === "Yes" */}
         {hasIncomeSource === "Yes" && (
           <div className="income-details-list-wrapper">
             {incomeList.map((inc, index) => {
-              const isValidateBtnDisabled = !inc.taxIdNumber || !!inc.taxIdError;
+              const isValidateBtnDisabled = !inc.taxIdNumber || !!inc.taxIdError || inc.taxIdValidating;
               const showTaxProof = inc.validateStatus === "error";
 
               return (
@@ -316,7 +402,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                         className="income-details-delete-btn"
                         title={t("REMOVE")}
                       >
-                        <DeleteIcon fill="#a82227" style={{ width: "20px", height: "20px" }} />
+                        <DeleteIcon fill="#a82227" />
                       </button>
                     )}
                   </div>
@@ -329,10 +415,9 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                         option={INCOME_SOURCE_OPTIONS}
                         optionKey="name"
                         t={t}
-                        style={fullWidth}
+                        className="income-details-field-full-width"
                         placeholder={t("PROFILE_SELECT_INCOME_SOURCE")}
                         disable={isViewMode}
-                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
                       />
                     </FormField>
 
@@ -359,7 +444,7 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                           updateIncomeById(inc.id, { annualIncome: value });
                         }}
                         placeholder="0"
-                        style={fullWidth}
+                        className="income-details-field-full-width"
                         disable={isViewMode}
                       />
                     </FormField>
@@ -387,10 +472,9 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                             taxProofError: null,
                           });
                         }}
-                        disabled={isViewMode}
+                        disabled={isViewMode || inc.taxIdValidating}
                         name={`hasTaxId_${inc.id}`}
-                        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", margin: "15px" }}
-                        innerStyles={{ display: "flex", alignItems: "center", marginRight: "24px" }}
+                        additionalWrapperClass="income-details-radio income-details-radio-tax-id"
                       />
                     </FormField>
 
@@ -402,30 +486,52 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                         option={TAX_ID_OPTIONS}
                         optionKey="i18nKey"
                         t={t}
-                        style={fullWidth}
+                        className="income-details-field-full-width"
                         placeholder={t("PROFILE_SELECT_TAX_ID_TYPE")}
-                        disable={isViewMode}
-                        optionCardStyles={{ maxHeight: "220px", overflowY: "auto" }}
+                        disable={isViewMode || inc.taxIdValidating}
                       />
                     </FormField>
                   )}
 
 
                     {inc.taxIdType && (
-                      <FormField label={t(inc.taxIdType.i18nKey)} required error={inc.taxIdError} t={t}>
+                      <FormField label={t(inc.taxIdType.i18nKey)} required t={t}>
                         <div className="income-details-tax-row">
                           <div className="income-details-tax-wrap">
-                            <TextInput
-                              t={t}
-                              type="text"
-                              name={`taxIdNumber_${inc.id}`}
-                              value={inc.taxIdNumber}
-                              onChange={(e) => handleTaxIdNumberChange(inc, e)}
-                              placeholder={TAX_VALIDATORS[inc.taxIdType.code]?.placeholder}
-                              maxLength={TAX_VALIDATORS[inc.taxIdType.code]?.maxLength}
-                              style={fullWidth}
-                              disable={isViewMode}
-                            />
+                            <div className="profile-api-validation-input-wrap">
+                              <TextInput
+                                t={t}
+                                type="text"
+                                name={`taxIdNumber_${inc.id}`}
+                                value={inc.taxIdNumber}
+                                onChange={(e) => handleTaxIdNumberChange(inc, e)}
+                                placeholder={TAX_VALIDATORS[inc.taxIdType.code]?.placeholder}
+                                maxLength={TAX_VALIDATORS[inc.taxIdType.code]?.maxLength}
+                                className="income-details-field-full-width profile-api-validation-field"
+                                disable={isViewMode || inc.taxIdValidating}
+                              />
+                              {(inc.validateStatus === "success" || inc.validateStatus === "error") && (
+                                <span
+                                  className={`profile-api-validation-icon profile-api-validation-icon-${
+                                    inc.validateStatus === "success" ? "valid" : "invalid"
+                                  }`}
+                                  role="status"
+                                  aria-label={
+                                    inc.validateStatus === "success"
+                                      ? t("PROFILE_VALIDATED")
+                                      : t(inc.taxIdError)
+                                  }
+                                  title={inc.validateStatus === "error" ? t(inc.taxIdError) : t("PROFILE_VALIDATED")}
+                                >
+                                  {inc.validateStatus === "success" ? "✓" : "✕"}
+                                </span>
+                              )}
+                            </div>
+                            {inc.taxIdError && (
+                              <CardLabelError className="profile-api-validation-error">
+                                {t(inc.taxIdError)}
+                              </CardLabelError>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -435,7 +541,11 @@ const IncomeDetails = ({ t, config, onSelect, formData }) => {
                               isViewMode || isValidateBtnDisabled ? "income-details-validate-btn-disabled" : ""
                             }`}
                           >
-                            {inc.taxIdValidated ? `✓ ${t("PROFILE_VALIDATED")}` : t("PROFILE_VALIDATE")}
+                            {inc.taxIdValidating
+                              ? t("COMMON_VALIDATING")
+                              : inc.taxIdValidated
+                                ? `✓ ${t("PROFILE_VALIDATED")}`
+                                : t("PROFILE_VALIDATE")}
                           </button>
                         </div>
                         {inc.validateStatus === "success" && (
