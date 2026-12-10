@@ -79,13 +79,6 @@ const AadhaarVerificationModal = ({
 
   const navigationTimerRef = useRef(null);
 
-  // Auto-dismiss toast
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   // Clean timer on unmount
   useEffect(() => {
     return () => {
@@ -124,7 +117,7 @@ const AadhaarVerificationModal = ({
     setError(errorMsg);
     // Validation errors should only appear inline inside the modal, never outside as a floating toast
     if (!isModal) {
-      setToast({ error: true, label: errorMsg });
+      setToast({ error: true, label: errorMsg, id: Date.now() });
     }
   };
 
@@ -275,7 +268,8 @@ const AadhaarVerificationModal = ({
 
         setToast({
           error: false,
-          label: t("PROFILE_VERIFICATION_SUCCESS", "Aadhaar verified successfully!"),
+          label: t("PROFILE_VERIFICATION_SUCCESS"),
+          id: Date.now(),
         });
 
         navigationTimerRef.current = setTimeout(() => {
@@ -331,7 +325,8 @@ const AadhaarVerificationModal = ({
 
         setToast({
           error: false,
-          label: t("PROFILE_VERIFICATION_SUCCESS", "Aadhaar verified successfully!"),
+          label: t("PROFILE_VERIFICATION_SUCCESS"),
+          id: Date.now(),
         });
 
         navigationTimerRef.current = setTimeout(() => {
@@ -534,7 +529,7 @@ const AadhaarVerificationModal = ({
         >
           {formBody}
           {/* Only show non-error (e.g. success) toast if needed, never error toast outside modal */}
-          {toast && !toast.error && <Toast error={false} label={toast.label} onClose={() => setToast(null)} />}
+          {toast && !toast.error && <Toast key={toast.id} error={false} label={toast.label} duration={1500} onClose={() => setToast(null)} />}
         </Modal>
       </React.Fragment>
     );
@@ -547,7 +542,7 @@ const AadhaarVerificationModal = ({
         {formBody}
       </Card>
 
-      {toast && <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={toast.error ? 5000 : 1500} onClose={() => setToast(null)} />}
     </React.Fragment>
   );
 };

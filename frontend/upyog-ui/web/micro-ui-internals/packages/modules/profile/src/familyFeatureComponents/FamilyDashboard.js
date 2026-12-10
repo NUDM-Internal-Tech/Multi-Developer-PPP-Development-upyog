@@ -46,6 +46,7 @@ const FamilyDashboard = () => {
         setToast({
           error: true,
           label: error.message === "FAMILY_ID_NOT_FOUND" ? "FAMILY_ID_NOT_FOUND" : "FAMILY_ID_NOT_FOUND_FETCH_DETAILS",
+          id: Date.now()
         });
       } finally {
         setLoading(false);
@@ -114,7 +115,7 @@ const FamilyDashboard = () => {
       <Card className="family-dashboard-page-card">
         <div className="family-dashboard-page-title">{t("PROFILE_MY_FAMILY")}</div>
         <div className="family-dashboard-summary">{t("PROFILE_FAMILY_LOAD_ERROR")}</div>
-        {toast && <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />}
+        {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={3000} onClose={() => setToast(null)} />}
       </Card>
     );
   }
@@ -242,7 +243,7 @@ const FamilyDashboard = () => {
         </div>
       </Card>
 
-      {toast && <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={3000} onClose={() => setToast(null)} />}
 
       {/* Add member modal wapas lana ho to uncomment (import + state + handler bhi):
       {showAddMemberModal && (

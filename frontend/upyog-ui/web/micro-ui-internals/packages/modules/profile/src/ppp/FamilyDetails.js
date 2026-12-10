@@ -25,7 +25,7 @@
  * @param {Object}   props.formData  - Accumulated wizard form data
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Dropdown, FormStep, TextInput, DatePicker, Toast, InfoBannerIcon } from "@nudmcdgnpm/digit-ui-react-components";
@@ -509,11 +509,6 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
     [fetchedLocalities],
   );
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   // ── Field setter ───────────────────────────────────────────────────────────
   const setField = (field, value) => {
@@ -649,7 +644,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
       return;
     }
     if (!validateForm()) {
-      setToast({ error: true, label: t("PLEASE_FILL_MANDATORY_FIELDS") });
+      setToast({ error: true, label: t("PLEASE_FILL_MANDATORY_FIELDS"), id: Date.now() });
       return;
     }
     onSelect(config.key, compilePayload());
@@ -737,7 +732,7 @@ const FamilyDetails = ({ config, onSelect, formData }) => {
 
       {toast && (
         <div className="profile-toast-container">
-          <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />
+          <Toast key={toast.id} error={toast.error} label={toast.label} duration={4000} onClose={() => setToast(null)} />
         </div>
       )}
     </React.Fragment>

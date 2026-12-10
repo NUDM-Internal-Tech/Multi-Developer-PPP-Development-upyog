@@ -33,14 +33,7 @@ const JoinExistingFamily = () => {
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const [otpType, setOtpType] = useState(null);
 
-  // Auto-dismiss toast
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  const showError = (label) => setToast({ error: true, label });
+  const showError = (label) => setToast({ error: true, label, id: Date.now() });
 
   const handleAadhaarChange = (e) => {
     const rawValue = e.target.value.replace(/\D/g, "").slice(0, 12);
@@ -184,7 +177,7 @@ const JoinExistingFamily = () => {
         )}
       </Card>
 
-      {toast && <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />}
     </React.Fragment>
   );
 };

@@ -24,13 +24,6 @@ const EditAddress = ({ initialAddresses = [], onAddressUpdate }) => {
     setAddresses(initialAddresses);
   }, [initialAddresses]);
 
-  // Auto-dismiss toast after 3 seconds
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   // Callback to fetch new addresses once added or updated
   const refreshAddresses = useCallback(async () => {
     if (!userInfo.uuid) return;
@@ -100,6 +93,7 @@ const EditAddress = ({ initialAddresses = [], onAddressUpdate }) => {
           error={toast.error}
           label={toast.label}
           onClose={() => setToast(null)}
+          duration={3000}
         />
       )}
     </>

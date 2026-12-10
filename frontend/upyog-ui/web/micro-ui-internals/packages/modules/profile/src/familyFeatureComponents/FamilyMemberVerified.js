@@ -99,10 +99,10 @@ const FamilyMemberVerified = () => {
   const [toast, setToast] = useState(null);
 
   // Toast notification helper
-  const showToast = (type, message, duration = 5000) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), duration);
+  const showToast = (type, message) => {
+    setToast({ type, message, id: Date.now() });
   };
+
 
   /**
    * Action Handler: Add to Family
@@ -230,8 +230,10 @@ const FamilyMemberVerified = () => {
       {toast && (
         <div className="profile-toast-container">
           <Toast
+            key={toast.id}
             error={toast.type === "error"}
             label={toast.message}
+            duration={5000}
             onClose={() => setToast(null)}
           />
         </div>

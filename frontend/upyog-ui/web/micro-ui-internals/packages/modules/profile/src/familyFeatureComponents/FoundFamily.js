@@ -64,7 +64,7 @@ const FoundFamily = () => {
 
   const profileDetails = applicantParams.profileDetails || {};
 
-  const showError = (label) => setToast({ error: true, label });
+  const showError = (label) => setToast({ error: true, label, id: Date.now() });
 
   // Direct relationship code extraction from CreateProfile step
   const relationship = profileDetails.relationshipWithHof;
@@ -215,7 +215,7 @@ const FoundFamily = () => {
         />
       </Card>
 
-      {toast && <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />}
     </React.Fragment>
   );
 };

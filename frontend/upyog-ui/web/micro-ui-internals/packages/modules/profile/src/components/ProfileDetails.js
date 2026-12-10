@@ -122,11 +122,6 @@ const ProfileDetails = () => {
     };
   }, [familyData?.Families?.[0]?.familyId, tenantId]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   useEffect(() => {
     const fetchPhoto = async () => {
@@ -193,6 +188,7 @@ const ProfileDetails = () => {
       setToast({
         error: true,
         message: t("ERR_PROFILE_NOT_AADHAAR_VERIFIED"),
+        id: Date.now(),
       });
       setShowVerifyModal(true);
       return;
@@ -344,9 +340,11 @@ const ProfileDetails = () => {
     {toast && (
       <div className="profile-toast-container">
         <Toast
+          key={toast.id}
           error={toast.error}
           label={toast.message}
           onClose={() => setToast(null)}
+          duration={5000}
         />
       </div>
     )}

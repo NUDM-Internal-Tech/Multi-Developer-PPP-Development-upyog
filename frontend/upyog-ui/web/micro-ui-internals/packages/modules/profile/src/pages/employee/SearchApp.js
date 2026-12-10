@@ -77,17 +77,7 @@ const SearchApp = ({ parentRoute }) => {
     register("limit");
   }, [register]);
 
-  /**
-   * Automatically dismisses active toast notifications (5s for errors, 2s otherwise).
-   */
-  useEffect(() => {
-    if (!showToast) return;
-    const delay = showToast?.error ? 5000 : 2000;
-    const timer = setTimeout(() => {
-      setShowToast(null);
-    }, delay);
-    return () => clearTimeout(timer);
-  }, [showToast]);
+
 
   /**
    * Available application status dropdown filter options.
@@ -145,12 +135,12 @@ const SearchApp = ({ parentRoute }) => {
     const limit = _data?.limit !== undefined ? _data.limit : getValues("limit") || 10;
 
     if (!familyId && !mobileNumber && !statusCode) {
-      setShowToast({ error: true, label: t("ES_SEARCH_APPLICATION_CRITERIA_MANDATORY")});
+      setShowToast({ error: true, label: t("ES_SEARCH_APPLICATION_CRITERIA_MANDATORY"), id: Date.now()});
       return;
     }
 
     if (mobileNumber && !/^[6-9]\d{9}$/.test(mobileNumber)) {
-      setShowToast({ error: true, label: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")});
+      setShowToast({ error: true, label: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID"), id: Date.now()});
       return;
     }
 
@@ -181,7 +171,7 @@ const SearchApp = ({ parentRoute }) => {
         setCount(undefined);
       }
     } catch (err) {
-      setShowToast({ error: true, label: t("ES_FAMILY_FETCH_FAILED") });
+      setShowToast({ error: true, label: t("ES_FAMILY_FETCH_FAILED"), id: Date.now() });
       setData([]);
       setCount(0);
     } finally {
@@ -377,9 +367,11 @@ const SearchApp = ({ parentRoute }) => {
 
       {showToast && (
         <Toast
+          key={showToast.id}
           error={showToast.error}
           warning={showToast.warning}
           label={showToast.label}
+          duration={showToast.error ? 5000 : 2000}
           onClose={() => setShowToast(null)}
         />
       )}

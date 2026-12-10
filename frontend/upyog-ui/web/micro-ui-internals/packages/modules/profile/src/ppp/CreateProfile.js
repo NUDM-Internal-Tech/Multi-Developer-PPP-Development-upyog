@@ -393,12 +393,8 @@ const CreateProfile = ({ config, onSelect, formData }) => {
   const [toast, setToast] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Auto-dismiss the toast after a few seconds
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  //helper to show toast
+  const showToast = (error, label) => setToast({ error, label, id: Date.now() });
 
   // Fetch thumbnail for initial photo
   useEffect(() => {
@@ -549,7 +545,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
         return next;
       });
     }
-    setToast({ error: false, label: t("PROFILE_PHOTO_UPLOAD_SUCCESS") });
+    showToast(false, t("PROFILE_PHOTO_UPLOAD_SUCCESS"));
   };
 
   const removeProfilePic = () => {
@@ -560,7 +556,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
       ...prev,
       photo: "CORE_COMMON_PROFILE_PHOTO_REQUIRED",
     }));
-    setToast({ error: false, label: t("PROFILE_PHOTO_REMOVED") });
+    showToast(false, t("PROFILE_PHOTO_REMOVED"));
   };
 
   // Collects every validation error for the current values (pure: does not touch state)
@@ -714,10 +710,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
     }
 
     if (!validateForm()) {
-      setToast({
-        error: true,
-        label: t("PLEASE_FILL_MANDATORY_FIELDS"),
-      });
+      showToast(true, t("PLEASE_FILL_MANDATORY_FIELDS"));
       return;
     }
 
@@ -753,10 +746,7 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           err?.Errors?.[0]?.message ||
           err?.Errors?.[0]?.description ||
           t("CORE_COMMON_PROFILE_UPDATE_ERROR");
-        setToast({
-          error: true,
-          label: errorMessage,
-        });
+        showToast(true, errorMessage);
         setSaving(false);
         return; // Stop the flow; do not advance to the next step when save fails
       } finally {
@@ -1468,14 +1458,14 @@ const CreateProfile = ({ config, onSelect, formData }) => {
           closeDrawer={() => setShowUploadDrawer(false)}
           userType="citizen"
           removeProfilePic={removeProfilePic}
-          showToast={(type, message) => setToast({ error: type === "error", label: message })}
+          showToast={(type, message) => showToast(type === "error", message)}
         />
       )}
 
       {/* Toast Notification Container */}
       {toast && (
         <div className="profile-toast-container">
-          <Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />
+          <Toast key={toast.id} error={toast.error} label={toast.label} duration={4000} onClose={() => setToast(null)} />
         </div>
       )}
     </React.Fragment>

@@ -39,7 +39,6 @@ const EditProfileForm = ({ stateCode, userType, cityDetails, userDetails, onProf
     guardianName: userDetails?.guardianName || userInfo?.guardianName || ""
   });
 
-  console.log("userDetailsuserDetails", userDetails)
   const [photoId, setPhotoId] = useState(userDetails?.photo || "");
   const [photoThumb, setPhotoThumb] = useState(null);
   const [errors, setErrors] = useState({});
@@ -56,9 +55,8 @@ const EditProfileForm = ({ stateCode, userType, cityDetails, userDetails, onProf
     }
   }, []);
 
-  const showToast = (type, message, duration = 5000) => {
-    setToast({ key: type, action: message });
-    setTimeout(() => setToast(null), duration);
+  const showToast = (type, message) => {
+    setToast({ key: type, action: message, id: Date.now() });
   };
 
   const setField = (field, value) => {
@@ -170,8 +168,10 @@ const EditProfileForm = ({ stateCode, userType, cityDetails, userDetails, onProf
       {toast && (
         <div className="profile-toast-container">
           <Toast
+            key={toast.id}
             error={toast.key === "error"}
             label={t(toast.key === "success" ? "CORE_COMMON_PROFILE_UPDATE_SUCCESS" : toast.action)}
+            duration={5000}
             onClose={() => setToast(null)}
           />
         </div>

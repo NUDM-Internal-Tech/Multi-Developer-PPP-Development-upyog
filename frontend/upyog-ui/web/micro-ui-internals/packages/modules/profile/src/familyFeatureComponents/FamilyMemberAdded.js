@@ -109,9 +109,8 @@ const FamilyMemberAdded = () => {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
 
   // Toast notification helper
-  const showToast = (type, message, duration = 4000) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), duration);
+  const showToast = (type, message) => {
+    setToast({ type, message, id: Date.now() });
   };
 
   // Track the userUuid of the member currently designated as Head of Family via radio button
@@ -413,7 +412,7 @@ const FamilyMemberAdded = () => {
       {/* Toast Notification Container */}
       {toast && (
         <div className="profile-toast-container">
-          <Toast error={toast.type === "error"} label={toast.message} onClose={() => setToast(null)} />
+          <Toast key={toast.id} error={toast.type === "error"} label={toast.message} duration={4000} onClose={() => setToast(null)} />
         </div>
       )}
 

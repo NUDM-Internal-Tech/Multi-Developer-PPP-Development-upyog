@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { UploadFile, Toast, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { profileStyles } from "../utils/profileStyles";
@@ -70,7 +70,7 @@ const EditDocuments = ({ userDetails, onDocumentsUpdate }) => {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const toastTimerRef = useRef(null);
+
 
   // Re-sync with UserDetails when page refreshes
   useEffect(() => {
@@ -79,26 +79,9 @@ const EditDocuments = ({ userDetails, onDocumentsUpdate }) => {
     }
   }, [userDetails?.documents]);
 
-  // Cleanup toast timer on unmount
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
 
   const showToast = useCallback((type, msg) => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-
-    setToast({ type, msg });
-
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 5000);
+    setToast({ type, msg, id: Date.now() });
   }, []);
 
   // Find an active document by document type
@@ -373,16 +356,11 @@ const EditDocuments = ({ userDetails, onDocumentsUpdate }) => {
       {toast && (
         <div className="profile-toast-container">
           <Toast
+            key={toast.id}
             error={toast.type === "error"}
             label={toast.msg}
-            onClose={() => {
-              if (toastTimerRef.current) {
-                clearTimeout(toastTimerRef.current);
-                toastTimerRef.current = null;
-              }
-
-              setToast(null);
-            }}
+            duration={5000}
+            onClose={() => setToast(null)}
           />
         </div>
       )}

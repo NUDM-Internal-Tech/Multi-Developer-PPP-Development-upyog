@@ -127,19 +127,16 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
   const [isFetchingLinkedProperties, setIsFetchingLinkedProperties] = useState(false);
   const [isSavingProperty, setIsSavingProperty] = useState(false);
   const autoFetchPropertiesEnabled = config?.autoFetchProperties === true;
-  const mobileNumber =
-    formData?.profileDetails?.mobileNumber || Digit.UserService.getUser()?.info?.mobileNumber;
+  const mobileNumber = formData?.profileDetails?.mobileNumber || Digit.UserService.getUser()?.info?.mobileNumber;
+
+  // helper function to show toast
+  const showToast = (error, label) => setToast({ error, label, id: Date.now() });
 
   useEffect(() => {
     setProperties(initialPortfolio);
     setNoProperty(saved.noProperty === true);
   }, [initialPortfolio, saved.noProperty]);
 
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timeoutId = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timeoutId);
-  }, [toast]);
 
   useEffect(() => {
     if (editingIndex === null || localityType) return;
@@ -243,7 +240,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         persistProperties(nextProperties);
         closeDrawer();
       } catch {
-        setToast({ error: true, label: t("PROFILE_RURAL_PROPERTY_ID_FAILED") });
+        showToast(true, t("PROFILE_RURAL_PROPERTY_ID_FAILED"));
       } finally {
         setIsSavingProperty(false);
       }
@@ -261,7 +258,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
           property.propertyId?.toLowerCase() === propertyId?.toLowerCase()
       );
       if (existingIndex !== -1) {
-        setToast({ error: true, label: t("PROFILE_PROPERTY_ALREADY_ADDED") });
+        showToast(true, t("PROFILE_PROPERTY_ALREADY_ADDED"));
         return null;
       }
       return [{
@@ -312,10 +309,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
 
     if (!autoFetchPropertiesEnabled || properties.length || isFetchingLinkedProperties) return;
     if (!mobileNumber) {
-      setToast({
-        error: true,
-        label: t("PROFILE_PROPERTY_FETCH_MISSING_MOBILE_NUMBER"),
-      });
+      showToast(true, t("PROFILE_PROPERTY_FETCH_MISSING_MOBILE_NUMBER"));
       return;
     }
 
@@ -354,26 +348,15 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         });
 
       if (!linkedProperties.length) {
-        setToast({
-          error: true,
-          label: t("PROFILE_NO_LINKED_PROPERTIES_FOUND"),
-        });
+        showToast(true, t("PROFILE_NO_LINKED_PROPERTIES_FOUND"));
         return;
       }
 
       persistProperties(linkedProperties);
-      setToast({
-        error: false,
-        label: t("PROFILE_LINKED_ALL_PROPERTIES_FOUND", {
-          count: linkedProperties.length,
-        }),
-      });
+      showToast(false, t("PROFILE_LINKED_ALL_PROPERTIES_FOUND", { count: linkedProperties.length }));
     } catch (error) {
       console.error("Failed to fetch properties linked to the user's profile:", error);
-      setToast({
-        error: true,
-        label: t("PROFILE_PROPERTY_FETCH_FAILED"),
-      });
+      showToast(true, t("PROFILE_PROPERTY_FETCH_FAILED"));
     } finally {
       setIsFetchingLinkedProperties(false);
     }
@@ -414,10 +397,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         (property.consentToken && Number(property.consentExpiresAt) > Date.now())
       );
     if (!hasUnexpiredUrbanConsents) {
-      setToast({
-        error: true,
-        label: t("PROFILE_PROPERTY_REVERIFY_REQUIRED"),
-      });
+      showToast(true, t("PROFILE_PROPERTY_REVERIFY_REQUIRED"));
       return;
     }
     onSelect(config.key, {
@@ -541,7 +521,7 @@ const PropertyDetails = ({ t, config, onSelect, onUpdate, formData }) => {
         </div>
       </Card>
 
-      {toast && (<Toast error={toast.error} label={toast.label} onClose={() => setToast(null)} />)}
+      {toast && (<Toast key={toast.id} error={toast.error} label={toast.label} duration={5000} onClose={() => setToast(null)} />)}
       {drawerOpen && createPortal(
         <div className="profile-citizen">
           <div className="property-details-drawer-overlay" role="dialog" aria-modal="true" aria-label={t("PROFILE_ADD_PROPERTY_DRAWER_ARIA")}>
